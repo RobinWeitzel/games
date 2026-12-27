@@ -1,16 +1,17 @@
 import { Grid } from './board';
-import { grade } from './grader';
+import { Grade, UNSOLVED_LEVEL, grade } from './grader';
 import { countSolutions, randomFullGrid } from './solver';
 import { Rng, shuffle } from '../../../core/random';
 
-export type Difficulty = 'easy' | 'medium' | 'hard' | 'expert';
-export const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard', 'expert'];
+export type Difficulty = 'easy' | 'medium' | 'hard' | 'expert' | 'master';
+/** Difficulties on offer. 'easy' was retired: saved games may still have it, so it stays a valid id. */
+export const DIFFICULTIES: Difficulty[] = ['medium', 'hard', 'expert', 'master'];
 
 export interface Puzzle {
   puzzle: Grid;
   solution: Grid;
   difficulty: Difficulty;
-  /** Grade level actually achieved (1..4). */
+  /** Grade level actually achieved (1..4, see grader.ts). */
   level: number;
 }
 
@@ -40,42 +41,58 @@ function dig(solution: Grid, rng: Rng, minClues: number, accept?: (g: Grid) => b
   return puzzle;
 }
 
-function attempt(difficulty: Difficulty, rng: Rng): Puzzle {
-  const solution = randomFullGrid(rng);
-  let puzzle: Grid;
-  switch (difficulty) {
-    case 'easy':
-      // Lots of givens, solvable with singles only.
-      puzzle = dig(solution, rng, 38, (g) => grade(g, 1).solved);
-      break;
-    case 'medium':
-      // Fewer givens, still singles only (but many hidden singles).
-      puzzle = dig(solution, rng, 28, (g) => grade(g, 1).solved);
-      break;
-    default:
-      // Minimal puzzle; graded below.
-      puzzle = dig(solution, rng, 17);
-  }
-  return { puzzle, solution, difficulty, level: grade(puzzle).level };
+/**
+ * What a puzzle of each difficulty must look like. The hardest technique alone says little: a
+ * puzzle that needs one X-Wing and is singles otherwise feels easy. So the number of steps that
+ * need more than singles counts too.
+ */
+export interface Spec {
+  /** Level of the hardest technique needed (see grader.ts). */
+  level: number;
+  /** Never dig below this many givens. */
+  minClues: number;
+  /** Fewest / most steps that need more than singles. */
+  minSteps: number;
+  maxSteps: number;
+  /** Fewest steps that need a technique of exactly `level`. */
+  minHardest: number;
 }
 
-/** Hardest technique level each difficulty should require. Level 4 (needs guessing/chains) is never served. */
-const TARGET_LEVEL: Record<Difficulty, number> = { easy: 1, medium: 1, hard: 2, expert: 3 };
+export const SPECS: Record<Difficulty, Spec> = {
+  easy: { level: 1, minClues: 34, minSteps: 0, maxSteps: 0, minHardest: 0 },
+  medium: { level: 2, minClues: 28, minSteps: 1, maxSteps: 3, minHardest: 1 },
+  hard: { level: 2, minClues: 17, minSteps: 5, maxSteps: Infinity, minHardest: 5 },
+  expert: { level: 3, minClues: 17, minSteps: 5, maxSteps: Infinity, minHardest: 2 },
+  master: { level: 4, minClues: 17, minSteps: 8, maxSteps: Infinity, minHardest: 3 },
+};
 
-function distance(p: Puzzle): number {
-  if (p.level === 4) return 10;
-  const d = Math.abs(p.level - TARGET_LEVEL[p.difficulty]);
-  // Medium should also have clearly fewer givens than easy.
-  return p.difficulty === 'medium' && p.puzzle.filter(Boolean).length > 32 ? d + 0.5 : d;
+/** How far a graded puzzle is from the spec; 0 = it fits. Puzzles that need guessing are the worst. */
+function distance(g: Grade, spec: Spec): number {
+  if (g.level === UNSOLVED_LEVEL) return 1000;
+  return (
+    Math.abs(g.level - spec.level) * 100 +
+    Math.max(0, spec.minSteps - g.advancedSteps) +
+    Math.max(0, g.advancedSteps - spec.maxSteps) +
+    Math.max(0, spec.minHardest - g.hardestSteps)
+  );
 }
 
 /** Generate a puzzle of the requested difficulty. Deterministic for a given rng. */
-export function generate(difficulty: Difficulty, rng: Rng, maxAttempts = 400): Puzzle {
+export function generate(difficulty: Difficulty, rng: Rng, maxAttempts = 1000): Puzzle {
+  const spec = SPECS[difficulty];
+  // Easy puzzles stay solvable with singles while digging, the others are graded when done.
+  const accept = spec.level === 1 ? (g: Grid) => grade(g, 1).solved : undefined;
   let best: Puzzle | null = null;
-  for (let n = 0; n < maxAttempts; n++) {
-    const p = attempt(difficulty, rng);
-    if (distance(p) === 0) return p;
-    if (!best || distance(p) < distance(best)) best = p;
+  let bestDistance = Infinity;
+  for (let n = 0; n < maxAttempts && bestDistance > 0; n++) {
+    const solution = randomFullGrid(rng);
+    const puzzle = dig(solution, rng, spec.minClues, accept);
+    const g = grade(puzzle);
+    const d = distance(g, spec);
+    if (d < bestDistance) {
+      best = { puzzle, solution, difficulty, level: g.level };
+      bestDistance = d;
+    }
   }
   return best!;
 }

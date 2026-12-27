@@ -30,7 +30,10 @@ export const RULES: GameRules = [
   {
     header: 'Modes',
     rules: [
-      'Easy, Medium, Hard and Expert differ in how many numbers are given and which solving techniques are needed.',
+      'Medium: most numbers have only one possible place, but in a few places you also need notes, for example when a number’s only places in a box are all in one row, or two cells share the same two notes.',
+      'Hard: needs those techniques again and again, with fewer numbers given.',
+      'Expert: adds patterns across the grid, such as triples, X-Wing, Swordfish and XY-Wing.',
+      'Master: adds chains, where you follow “if not here, then there” from cell to cell to rule out a number. No guessing is needed.',
       'The Daily Challenge is the same puzzle for everyone on a day. Solve it every day to build a streak.',
       'With the mistake limit (Settings), the game is over after 3 mistakes. Games with hints never count as best times.',
     ],

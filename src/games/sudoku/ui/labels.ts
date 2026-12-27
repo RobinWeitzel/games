@@ -5,4 +5,5 @@ export const DIFFICULTY_LABEL: Record<Difficulty, string> = {
   medium: 'Medium',
   hard: 'Hard',
   expert: 'Expert',
+  master: 'Master',
 };

@@ -3,7 +3,7 @@
 A collection of small single-player puzzle games, built as a PWA for **portrait play on iPhone**.
 It's hosted on GitHub Pages: no backend, no accounts, works offline. Statistics stay on the device.
 
-**Games:** Sudoku (Easy / Medium / Hard / Expert + Daily Challenge; notes, hints, undo, *number lock* (touch and hold a number, then tap cells to fill them) and *Autofill*: a per-game switch for the end phase that fills cells left with one note, in a cascade). More to come.
+**Games:** Sudoku (Medium / Hard / Expert / Master + Daily Challenge; notes, hints, undo, *number lock* (touch and hold a number, then tap cells to fill them) and *Autofill*: a per-game switch for the end phase that fills cells left with one note, in a cascade). More to come.
 
 ## Install on iPhone
 
@@ -51,12 +51,12 @@ measured by a human-style solver (`src/games/sudoku/engine/grader.ts`):
 
 | Difficulty | Givens | Hardest technique needed |
 |---|---|---|
-| Easy | ~38 | naked / hidden singles |
-| Medium | ~28–30 | singles only (lots of hidden singles) |
-| Hard | ~24–30 | pointing pairs, box/line reduction, naked/hidden pairs |
-| Expert | ~24–28 | triples, X-Wing, Swordfish, XY-Wing |
+| Medium | ~28–30 | pointing pairs, box/line reduction, naked/hidden pairs: 1–3 steps |
+| Hard | ~24–30 | the same techniques, at least 5 steps |
+| Expert | ~24–30 | triples, X-Wing, Swordfish, XY-Wing: at least 2, at least 5 steps beyond singles |
+| Master | ~24–30 | XYZ-Wing, X-Chain, XY-Chain: at least 3, at least 8 steps beyond singles |
 
-Puzzles that need guessing or chains are never served. The Daily Challenge is seeded by date, so it
+Puzzles that need guessing are never served. The Daily Challenge is seeded by date, so it
 is the same puzzle for everyone on a given day. Its difficulty rotates through the week.
 
 ## iPhone-specific details

@@ -5,7 +5,7 @@ import { useStore } from '../../../core/storage';
 import { RULES } from '../rules';
 import { todayKey } from '../../../core/daily';
 import { formatTime } from '../../../core/format';
-import { DIFFICULTIES } from '../engine/generator';
+import { DIFFICULTIES, type Difficulty } from '../engine/generator';
 import { savedGame, sudokuStats } from '../storage';
 import { progress } from '../state';
 import { dailyDifficulty } from '../puzzles';
@@ -13,7 +13,7 @@ import { StartKind, hasGameToAbandon, startGame } from '../session';
 import { DIFFICULTY_LABEL } from './labels';
 import { SudokuPlay } from './SudokuPlay';
 
-const DIFF_COLORS = { easy: '#34c759', medium: '#ff9f0a', hard: '#ff453a', expert: '#bf5af2' };
+const DIFF_COLORS: Partial<Record<Difficulty, string>> = { medium: '#34c759', hard: '#ff9f0a', expert: '#ff453a', master: '#bf5af2' };
 
 export function SudokuHub() {
   const nav = useNav();
@@ -58,7 +58,7 @@ export function SudokuHub() {
       />
       <ModeList
         stats={sudokuStats}
-        modes={DIFFICULTIES.map((d) => ({ id: d, label: DIFFICULTY_LABEL[d], color: DIFF_COLORS[d] }))}
+        modes={DIFFICULTIES.map((d) => ({ id: d, label: DIFFICULTY_LABEL[d], color: DIFF_COLORS[d]! }))}
         onSelect={(id) => request(id as StartKind)}
       />
       <HowToPlayRow rules={RULES} gameName="Sudoku" />

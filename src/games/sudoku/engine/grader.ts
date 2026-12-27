@@ -9,6 +9,7 @@ import {
   boxOf,
   candidatesFor,
   colOf,
+  digitsOf,
   popcount,
   rowOf,
   sees,
@@ -20,7 +21,8 @@ import {
  * Level 1: naked single, hidden single
  * Level 2: pointing / box-line reduction, naked pair, hidden pair
  * Level 3: naked/hidden triple, X-Wing, Swordfish, XY-Wing
- * Level 4: not solvable with the techniques above
+ * Level 4: XYZ-Wing, X-Chain (incl. Skyscraper, Two-String Kite), XY-Chain
+ * Level 5: not solvable with the techniques above
  */
 export type Technique =
   | 'nakedSingle'
@@ -32,7 +34,10 @@ export type Technique =
   | 'hiddenTriple'
   | 'xWing'
   | 'swordfish'
-  | 'xyWing';
+  | 'xyWing'
+  | 'xyzWing'
+  | 'xChain'
+  | 'xyChain';
 
 export const TECHNIQUE_LEVEL: Record<Technique, number> = {
   nakedSingle: 1,
@@ -45,16 +50,26 @@ export const TECHNIQUE_LEVEL: Record<Technique, number> = {
   xWing: 3,
   swordfish: 3,
   xyWing: 3,
+  xyzWing: 4,
+  xChain: 4,
+  xyChain: 4,
 };
 
+/** Highest level the grader has techniques for. */
+export const MAX_LEVEL = 4;
+/** Level of puzzles that would need guessing (or techniques nobody should have to know). */
+export const UNSOLVED_LEVEL = 5;
+
 export interface Grade {
-  /** 1..4, see above. */
+  /** 1..5, see above. */
   level: number;
   solved: boolean;
   /** How often each technique was applied. */
   uses: Partial<Record<Technique, number>>;
   /** Number of steps that needed level >= 2. */
   advancedSteps: number;
+  /** Number of steps that needed the hardest level (`level`). */
+  hardestSteps: number;
 }
 
 class LogicState {
@@ -263,6 +278,81 @@ const xyWing: Step = (s) => {
   return false;
 };
 
+/** Like XY-Wing, but the pivot has all three candidates, so targets must see all three cells. */
+const xyzWing: Step = (s) => {
+  for (let pivot = 0; pivot < 81; pivot++) {
+    const pm = s.cands[pivot];
+    if (popcount(pm) !== 3) continue;
+    const wings = PEERS[pivot].filter((w) => popcount(s.cands[w]) === 2 && (s.cands[w] & ~pm) === 0);
+    for (const [w1, w2] of combinations(wings, 2)) {
+      const z = s.cands[w1] & s.cands[w2];
+      if (popcount(z) !== 1) continue;
+      let changed = false;
+      for (const i of PEERS[pivot]) {
+        if (sees(i, w1) && sees(i, w2)) changed = s.eliminate(i, z) || changed;
+      }
+      if (changed) return true;
+    }
+  }
+  return false;
+};
+
+/** Longest chain a player should have to follow, in strong links. */
+const MAX_CHAIN_LINKS = 5;
+
+/**
+ * Chains of alternating strong and weak links. If "digit d is not in cell A" forces "d is in
+ * cell B", then d is in A or B, and no cell that sees both can contain d.
+ *
+ * Starting from "A is not d", `strong` lists the candidates that must then be true, and every
+ * true candidate rules out the same digit in the cells it sees (weak link).
+ */
+const chain = (strong: (s: LogicState, cell: number, d: number) => [cell: number, digit: number][]): Step => (s) => {
+  for (let start = 0; start < 81; start++) {
+    for (const d of digitsOf(s.cands[start])) {
+      const seen = new Set<number>([start * 10 + d]);
+      let off: [number, number][] = [[start, d]];
+      for (let links = 1; links <= MAX_CHAIN_LINKS && off.length; links++) {
+        const next: [number, number][] = [];
+        for (const [cell, digit] of off) {
+          for (const [end, endDigit] of strong(s, cell, digit)) {
+            // One link is just a pair or a hidden single; the easier techniques cover those.
+            if (endDigit === d && end !== start && links > 1) {
+              let changed = false;
+              for (const i of PEERS[start]) if (sees(i, end)) changed = s.eliminate(i, bit(d)) || changed;
+              if (changed) return true;
+            }
+            for (const i of PEERS[end]) {
+              const key = i * 10 + endDigit;
+              if (!(s.cands[i] & bit(endDigit)) || seen.has(key)) continue;
+              seen.add(key);
+              next.push([i, endDigit]);
+            }
+          }
+        }
+        off = next;
+      }
+    }
+  }
+  return false;
+};
+
+/** One digit; strong link = the only other place for it in a row, column or box. */
+const xChain = chain((s, cell, d) => {
+  const out: [number, number][] = [];
+  for (const unit of [ROWS[rowOf(cell)], COLS[colOf(cell)], BOXES[boxOf(cell)]]) {
+    const others = unit.filter((i) => i !== cell && s.cands[i] & bit(d));
+    if (others.length === 1) out.push([others[0], d]);
+  }
+  return out;
+});
+
+/** Cells with two candidates; strong link = the other candidate of the same cell. */
+const xyChain = chain((s, cell, d) => {
+  const rest = s.cands[cell] & ~bit(d);
+  return popcount(rest) === 1 ? [[cell, Math.log2(rest)]] : [];
+});
+
 const STEPS: [Technique, Step][] = [
   ['nakedSingle', nakedSingle],
   ['hiddenSingle', hiddenSingle],
@@ -274,16 +364,20 @@ const STEPS: [Technique, Step][] = [
   ['xWing', fish(2)],
   ['swordfish', fish(3)],
   ['xyWing', xyWing],
+  ['xyzWing', xyzWing],
+  ['xChain', xChain],
+  ['xyChain', xyChain],
 ];
 
 /**
  * Grade a puzzle. `maxLevel` lets callers stop early (e.g. "is this solvable with singles?").
  */
-export function grade(puzzle: Grid, maxLevel = 3, verifyAgainst?: Grid): Grade {
+export function grade(puzzle: Grid, maxLevel = MAX_LEVEL, verifyAgainst?: Grid): Grade {
   const s = new LogicState(puzzle);
   const uses: Grade['uses'] = {};
   let level = 1;
   let advancedSteps = 0;
+  let hardestSteps = 0;
   const steps = STEPS.filter(([t]) => TECHNIQUE_LEVEL[t] <= maxLevel);
   outer: while (!s.solved) {
     for (const [name, step] of steps) {
@@ -291,14 +385,18 @@ export function grade(puzzle: Grid, maxLevel = 3, verifyAgainst?: Grid): Grade {
         if (verifyAgainst) verify(s, verifyAgainst, name);
         uses[name] = (uses[name] ?? 0) + 1;
         const l = TECHNIQUE_LEVEL[name];
-        if (l > level) level = l;
+        if (l > level) {
+          level = l;
+          hardestSteps = 0;
+        }
+        if (l === level) hardestSteps++;
         if (l >= 2) advancedSteps++;
         continue outer;
       }
     }
-    return { level: 4, solved: false, uses, advancedSteps };
+    return { level: UNSOLVED_LEVEL, solved: false, uses, advancedSteps, hardestSteps };
   }
-  return { level, solved: true, uses, advancedSteps };
+  return { level, solved: true, uses, advancedSteps, hardestSteps };
 }
 
 /** Test helper: a logical step must never remove the true digit or place a wrong one. */
