@@ -37,10 +37,11 @@ export const sudokuSettings = createGameSettings(
 export const sudokuStats = createGameStats(GAME_ID, {
   // Mode ids are stored; never rename them (labels can change freely).
   modes: [
-    { id: 'easy', label: 'Easy' },
+    // 'easy' was retired: its results stay stored (and in backups) but are no longer listed.
     { id: 'medium', label: 'Medium' },
     { id: 'hard', label: 'Hard' },
     { id: 'expert', label: 'Expert' },
+    { id: 'master', label: 'Master' },
     { id: 'daily', label: 'Daily' },
   ],
   daily: true,
@@ -61,8 +62,11 @@ export interface CachedPuzzle {
   solution: number[];
 }
 
-/** Pre-generated puzzles per difficulty so "New game" is instant. Disposable. */
-export const poolCache = defineCache<Partial<Record<string, CachedPuzzle[]>>>(cacheKey(GAME_ID, 'pool'), 1);
+/**
+ * Pre-generated puzzles per difficulty so "New game" is instant. Disposable.
+ * v2: difficulties were made harder, so puzzles prepared by the old rules are dropped.
+ */
+export const poolCache = defineCache<Partial<Record<string, CachedPuzzle[]>>>(cacheKey(GAME_ID, 'pool'), 2);
 
 /** Today's daily puzzle. Disposable. */
 export const dailyCache = defineCache<{ date: string; p: CachedPuzzle }>(cacheKey(GAME_ID, 'daily-puzzle'), 1);

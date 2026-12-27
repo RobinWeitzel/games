@@ -28,7 +28,7 @@ const CONTRACT = {
     'data  games/app/session               v1',
     'data  games/app/settings              v2',
     'cache games/cache/sudoku/daily-puzzle v1',
-    'cache games/cache/sudoku/pool         v1',
+    'cache games/cache/sudoku/pool         v2',
     'data  games/game/bridges/daily        v1',
     'data  games/game/bridges/save         v1',
     'data  games/game/bridges/stats        v1',

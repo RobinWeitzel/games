@@ -286,3 +286,11 @@ button in every game hub's navigation bar (outlined, filled when on, `aria-press
 It's a standard tap, so no custom gesture or tip is needed; while nothing is pinned, a footnote at
 the end of the home screen points to the star. No haptic (standard control). Favorites are stored in
 `games/app/favorites`; ids of hidden games are kept. The stale "More soon" tile was removed.
+
+**2026-12 Sudoku Master and harder levels.** Players found every level too easy: a level was defined
+only by its hardest technique, so an Expert puzzle could need one XY-Wing and be singles otherwise.
+Each level now also has a minimum number of steps beyond singles (`SPECS` in `engine/generator.ts`),
+and Master adds chains of at most 5 strong links. Every puzzle still solves by logic. Easy was
+retired, so there are 4 levels plus Daily (5 statistics segments, the most a segmented control may
+have). The `easy` id stays valid: saved Easy games can be finished, and old results stay stored.
+Mondays' daily is now Medium.

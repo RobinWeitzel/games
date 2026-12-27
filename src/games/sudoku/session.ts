@@ -13,8 +13,10 @@ export async function createGame(kind: StartKind): Promise<SudokuGame> {
     const p = await getDaily(date);
     return newGame({ ...p, mode: 'daily', date });
   }
-  const p = await getPuzzle(kind);
-  return newGame({ ...p, mode: kind, difficulty: kind });
+  // "New Game" after finishing a saved game of the retired easy level.
+  const difficulty = kind === 'easy' ? 'medium' : kind;
+  const p = await getPuzzle(difficulty);
+  return newGame({ ...p, mode: difficulty, difficulty });
 }
 
 /** Is there an in-progress game that starting a new one would throw away? */

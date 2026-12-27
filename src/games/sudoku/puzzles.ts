@@ -1,6 +1,6 @@
 import { hashString, randomSeed } from '../../core/random';
 import { todayKey } from '../../core/daily';
-import type { Difficulty } from './engine/generator';
+import { DIFFICULTIES, type Difficulty } from './engine/generator';
 import type { WorkerRequest } from './engine/worker';
 import { CachedPuzzle as StoredPuzzle, dailyCache, poolCache } from './storage';
 
@@ -63,7 +63,7 @@ export async function getPuzzle(difficulty: Difficulty): Promise<StoredPuzzle> {
 }
 
 /** Day of week -> daily difficulty (Sunday first). */
-const DAILY_DIFFICULTY: Difficulty[] = ['expert', 'easy', 'medium', 'hard', 'medium', 'hard', 'expert'];
+const DAILY_DIFFICULTY: Difficulty[] = ['expert', 'medium', 'medium', 'hard', 'medium', 'hard', 'expert'];
 
 export function dailyDifficulty(date: string): Difficulty {
   const [y, m, d] = date.split('-').map(Number);
@@ -84,6 +84,6 @@ export async function getDaily(date = todayKey()): Promise<StoredPuzzle & { diff
 export function prefetchAll(): void {
   void (async () => {
     await getDaily();
-    for (const d of ['easy', 'medium', 'hard', 'expert'] as Difficulty[]) await refillPool(d);
+    for (const d of DIFFICULTIES) await refillPool(d);
   })();
 }
